@@ -32,6 +32,16 @@ git submodule update --init --recursive
 # Dump original PSX Digimon World (USA) ISO
 bin/mkpsxiso-2.20-Linux/bin/dumpsxiso -x disks/us -s disks/us/us.xml "/path/to/Digimon World (USA).bin"
 
+# (Windows) use the win64 build instead
+bin/mkpsxiso-2.20-win64/mkpsxiso-2.20-win64/dumpsxiso.exe -x disks/us -s disks/us/us.xml "/path/to/Digimon World (USA).bin"
+
+# Verify the dump against config sha1s, the game's FILE_TABLE, and asset
+# structures; also writes disks/us.sha1 (per-file checksum manifest)
+python3 tools/audit_disk.py --write-manifest "/path/to/Digimon World (USA).bin"
+
+# Later, re-verify the extracted dump without the original image
+python3 tools/audit_disk.py --verify-manifest
+
 # Disassemble original binaries
 make -j$(nproc) regenerate
 
@@ -51,6 +61,22 @@ make compare
 # Generate objdiff config
 make objdiff
 ```
+
+## Port (PC now, Dreamcast later)
+
+A non-matching port build lives in [`port/`](port/README.md). It
+reimplements the PsyQ SDK on top of a small platform layer and runs the
+game natively; Windows and Linux (32-bit, SDL2) work today, and the
+Dreamcast backend is planned next. See [`port/README.md`](port/README.md)
+for build instructions, status, and known issues.
+
+```sh
+make -C port PLATFORM=pc        # Windows: mingw32-make -C port PLATFORM=pc
+./build/port-pc/dw              # from the repo root (finds disks/us)
+```
+
+The matching build is unaffected: game sources only change behind
+`#ifdef DW_PORT`.
 
 ## Links
 

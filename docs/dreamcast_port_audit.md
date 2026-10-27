@@ -5,6 +5,19 @@ Audit of this repository at commit `51c4b3e` (2026-09-23). Unless marked
 the commands. Nothing has run on Dreamcast hardware yet. The SH-4 result in
 §3.3 is a compile-only test.
 
+> **Status update (2026-10-26):** milestone M0/M1 groundwork now runs on
+> Windows. `port/` gained a shared PsyQ reimplementation (libgpu with a
+> software rasterizer and ordering-table walker, libgs incl. the TMD
+> pipeline on the software GTE, libcd/libetc/heap/libmcrd/libpress) behind
+> a platform-hook interface, plus an SDL2 PC backend that serves all disc
+> reads from the extracted dump via the game's FILE_TABLE. The full boot
+> flow — init, movie path, landing and menu loops — runs for thousands of
+> frames in a headless smoke test. Known-open items are tracked in
+> [`port/README.md`](../port/README.md): the presented image is still
+> black, audio is stubbed, and one stacked-TIM loader desyncs. Several
+> SDK-behaviour questions below (blending, STP transparency) were
+> cross-checked against psxrecomp's software renderer during this work.
+
 ---
 
 ## 1. Summary

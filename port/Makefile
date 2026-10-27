@@ -259,7 +259,7 @@ $(BUILD)/glue/bss.o: $(GLUE_ASM)
 $(BUILD)/glue/stubs.o: $(GLUE_STUBS)
 	$(Q)$(CC) $(PORT_CFLAGS) -Wno-old-style-definition -Wno-strict-prototypes -c -o $@ $<
 
-run: $(ELF)
+run-sh4: $(ELF)
 	$(Q)timeout $(RUN_SECONDS) $(QEMU) $(ELF); status=$$?; \
 	if [ $$status -eq 124 ]; then echo "(stopped after $(RUN_SECONDS)s)"; else exit $$status; fi
 

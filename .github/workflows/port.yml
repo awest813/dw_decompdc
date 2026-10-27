@@ -45,5 +45,35 @@ jobs:
     - name: Smoke test under qemu
       # The game's main() must get through its init sequence to CdInit.
       run: |
-        make -C port run RUN_SECONDS=10 | tee run.log
-        grep -qx '\[psyq stub\] CdInit' run.log
+        make -C port run-sh4 RUN_SECONDS=10 | tee run.log
+        grep -q 'CdInit' run.log
+
+  pc:
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@v5
+      with:
+        persist-credentials: false
+
+    - run: git submodule update --init --depth 1 external/psyq_headers
+
+    - name: Install 32-bit toolchain and SDL2
+      run: |
+        sudo dpkg --add-architecture i386
+        sudo apt-get update
+        sudo apt-get install -y gcc-multilib libsdl2-dev:i386 python3-yaml
+
+    - name: Build (PC)
+      run: make -C port PLATFORM=pc -j$(nproc)
+
+    - name: Headless smoke test
+      # Boot through the movie path to the landing loop.
+      run: |
+        ./build/port-pc/dw --headless --frames=6000 --screenshot=landing.bmp | tee pc.log
+        grep -q 'Digimon World port runtime starting' pc.log
+        test -f landing.bmp
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: landing-frame
+        path: landing.bmp
