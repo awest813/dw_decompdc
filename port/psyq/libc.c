@@ -21,3 +21,13 @@ void srand(unsigned int seed)
 {
 	rand_next = seed;
 }
+
+/* PsyQ's memory.h declares bzero; not all host C libraries provide it. */
+void bzero(void *p, unsigned long len)
+{
+	unsigned char *b = (unsigned char *)p;
+
+	while (len-- > 0) {
+		*b++ = 0;
+	}
+}

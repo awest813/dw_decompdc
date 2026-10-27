@@ -38,6 +38,8 @@ def parse_args():
     p.add_argument('--sbss', required=True, type=Path)
     p.add_argument('--lib', action='append', default=[],
                    help='archive whose definitions are not stubbed')
+    p.add_argument('--coff', action='store_true',
+                   help='target COFF: skip .type/.size and the GNU-stack note')
     p.add_argument('--out-asm', required=True, type=Path)
     p.add_argument('--out-stubs', required=True, type=Path)
     p.add_argument('--report', type=Path, help='write a summary here')
@@ -99,6 +101,12 @@ def main():
     for lib in args.lib:
         libs |= archive_symbols(args.nm, lib)
     undefined = {u for u in undefined if u not in libs}
+    # Toolchain-internal symbols never get stubs: DLL import thunks
+    # (_imp__*, __imp_*) and the MinGW CRT entry helper.
+    undefined = {u for u in undefined
+                 if not u.startswith(('_imp__', '__imp_'))
+                 and u != '__main'
+                 and not strip(u).startswith('dw_')}
     names = sorted(strip(u) for u in undefined)
 
     syms = load_symbol_map(args.symbols)
@@ -139,17 +147,35 @@ def main():
         '\t.balign 16',
         f'\t.globl {pre}dw_main_bss',
         f'{pre}dw_main_bss:',
-        f'\t.space 0x{block_end - block_start:X}',
     ]
-    for addr, name in sorted(bss_syms):
-        # Size: from symbols.txt, else up to the next known symbol.
-        size = syms[name][1] or min(gap_size(addr, 1), block_end - addr)
-        asm.append(f'\t.globl {pre}{name}')
-        asm.append(f'\t.type {pre}{name}, @object')
-        asm.append(f'\t.set {pre}{name}, {pre}dw_main_bss + 0x{addr - block_start:X}')
-        asm.append(f'\t.size {pre}{name}, 0x{size:X}')
+    sorted_syms = sorted(bss_syms)
+    if args.coff:
+        # The COFF assembler has no .set aliases for section-relative
+        # expressions and no .type/.size: emit real labels with .space
+        # gaps instead, keeping the original relative addresses.
+        prev = block_start
+        for addr, name in sorted_syms:
+            if addr > prev:
+                asm.append(f'\t.space 0x{addr - prev:X}')
+            asm.append(f'\t.globl {pre}{name}')
+            asm.append(f'{pre}{name}:')
+            prev = addr
+        if block_end > prev:
+            asm.append(f'\t.space 0x{block_end - prev:X}')
+    else:
+        asm.append(f'\t.space 0x{block_end - block_start:X}')
+        for addr, name in sorted_syms:
+            # Size: from symbols.txt, else up to the next known symbol.
+            size = syms[name][1] or min(gap_size(addr, 1), block_end - addr)
+            asm.append(f'\t.globl {pre}{name}')
+            asm.append(f'\t.type {pre}{name}, @object')
+            asm.append(f'\t.set {pre}{name}, {pre}dw_main_bss + 0x{addr - block_start:X}')
+            asm.append(f'\t.size {pre}{name}, 0x{size:X}')
+    asm.append(f'\t.globl {pre}dw_main_bss_end')
+    asm.append(f'{pre}dw_main_bss_end:')
     # No executable stack (GNU/Linux linkers warn otherwise).
-    asm.append('\t.section .note.GNU-stack,"",@progbits')
+    if not args.coff:
+        asm.append('\t.section .note.GNU-stack,"",@progbits')
     args.out_asm.parent.mkdir(parents=True, exist_ok=True)
     args.out_asm.write_text('\n'.join(asm) + '\n')
 

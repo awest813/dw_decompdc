@@ -16,6 +16,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "dw_backend.h"
+
 #define DW_ARENA_BASE	0x80010000u
 #define DW_ARENA_SIZE	0x80000u
 
@@ -170,18 +172,85 @@ void dw_longjmp(int *env, int value)
 
 void dw_stub_called(const char *name)
 {
-	printf("[psyq stub] %s\n", name);
+	static unsigned long total;
+
+	total++;
+	if (total < 200) {
+		printf("[psyq stub] %s\n", name);
+	} else if (total % 10000000 == 0) {
+		printf("[psyq stub] %s (%lu calls so far)\n", name, total);
+	}
+}
+
+/* ---- backend --------------------------------------------------------- */
+
+/*
+ * The default backend logs and does nothing (the SH-4 link check runs
+ * with it). Real backends install themselves with dw_backend_install().
+ */
+static void backend_noop_init(int *argc, char ***argv)
+{
+	(void)argc;
+	(void)argv;
+}
+
+DwBackend dw_backend = {
+	DW_BACKEND_ABI_VERSION,
+	"none",
+	backend_noop_init,
+	NULL,
+	NULL,
+	NULL,
+	NULL,
+	NULL,
+	NULL,
+	NULL,
+	NULL,
+	NULL,
+	NULL,
+};
+
+#ifdef DW_BACKEND_PC
+void dw_backend_pc_install(DwBackend *b);
+#endif
+
+static void dw_backend_install(void)
+{
+#ifdef DW_BACKEND_PC
+	dw_backend_pc_install(&dw_backend);
+#endif
+	printf("[port] backend: %s\n", dw_backend.name);
 }
 
 /* ---- entry point ---------------------------------------------------- */
 
 int dw_game_main(void);
 
-int main(void)
+/* The generated BSS block (port/tools/gen_glue.py) holding the game's
+ * BSS globals at their original relative addresses. */
+extern unsigned char dw_main_bss[];
+extern unsigned char dw_main_bss_end[];
+
+int main(int argc, char **argv)
 {
 	/* Unbuffered, so the log survives a hang or a crash. */
 	setvbuf(stdout, NULL, _IONBF, 0);
+	dw_backend_install();
+	dw_backend.init(&argc, &argv);
+
+	dw_register_range(dw_main_bss,
+			  (unsigned long)(dw_main_bss_end - dw_main_bss));
+	dw_register_range(dw_psx_arena, DW_ARENA_SIZE);
+	dw_register_default_ranges();
+
 	printf("[port] Digimon World port runtime starting\n");
 	snapshot_overlays();
-	return dw_game_main();
+	{
+		int rc = dw_game_main();
+
+		if (dw_backend.shutdown != NULL) {
+			dw_backend.shutdown();
+		}
+		return rc;
+	}
 }
