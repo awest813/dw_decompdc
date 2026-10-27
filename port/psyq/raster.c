@@ -12,6 +12,7 @@
  * fixed-point exactness is not required. Colour math stays in 5-bit
  * integers per channel to reproduce the PS1 saturation behaviour.
  */
+#include <stdio.h>
 #include <string.h>
 
 #include "raster.h"
@@ -168,6 +169,7 @@ static void raster_tri(RVtx a, RVtx b, RVtx c, unsigned short tpage,
 		       int modulate)
 {
 	float area;
+	float absarea;
 	float miny, maxy, minx, maxx;
 	float w0_row, w1_row, w2_row;
 	int y;
@@ -177,6 +179,7 @@ static void raster_tri(RVtx a, RVtx b, RVtx c, unsigned short tpage,
 	if (area == 0.0f) {
 		return;
 	}
+	absarea = area < 0.0f ? -area : area;
 
 	minx = a.x;
 	if (b.x < minx) {
@@ -184,6 +187,13 @@ static void raster_tri(RVtx a, RVtx b, RVtx c, unsigned short tpage,
 	}
 	if (c.x < minx) {
 		minx = c.x;
+	}
+	maxx = minx;
+	if (b.x > maxx) {
+		maxx = b.x;
+	}
+	if (c.x > maxx) {
+		maxx = c.x;
 	}
 	miny = a.y;
 	if (b.y < miny) {
@@ -257,9 +267,9 @@ static void raster_tri(RVtx a, RVtx b, RVtx c, unsigned short tpage,
 			}
 			started = 1;
 
-			l0 = e1 / area;
-			l1 = e2 / area;
-			l2 = e0 / area;
+			l0 = e1 / absarea;
+			l1 = e2 / absarea;
+			l2 = e0 / absarea;
 
 			{
 				int r, g, bl, tstp, texel;
@@ -345,7 +355,7 @@ void dw_raster_poly_ft4(short x0, short y0, short x1, short y1, short x2,
 	RVtx d = vtx(x3, y3, u3, v3, r, g, b);
 
 	raster_tri(a, bb, c, tpage, clut, 1, semi, abr, modulate);
-	raster_tri(a, c, d, tpage, clut, 1, semi, abr, modulate);
+	raster_tri(bb, d, c, tpage, clut, 1, semi, abr, modulate);
 }
 
 void dw_raster_poly_gt4(short x0, short y0, short x1, short y1, short x2,
@@ -362,7 +372,7 @@ void dw_raster_poly_gt4(short x0, short y0, short x1, short y1, short x2,
 	RVtx d = vtx(x3, y3, u3, v3, r3, g3, b3);
 
 	raster_tri(a, bb, c, tpage, clut, 1, semi, abr, modulate);
-	raster_tri(a, c, d, tpage, clut, 1, semi, abr, modulate);
+	raster_tri(bb, d, c, tpage, clut, 1, semi, abr, modulate);
 }
 
 void dw_raster_poly_ft3(short x0, short y0, short x1, short y1, short x2,
@@ -402,7 +412,7 @@ void dw_raster_poly_f4(short x0, short y0, short x1, short y1, short x2,
 	RVtx d = vtx(x3, y3, 0, 0, r, g, b);
 
 	raster_tri(a, bb, c, 0, 0, 0, semi, cur_abr(), 0);
-	raster_tri(a, c, d, 0, 0, 0, semi, cur_abr(), 0);
+	raster_tri(bb, d, c, 0, 0, 0, semi, cur_abr(), 0);
 }
 
 void dw_raster_poly_g4(short x0, short y0, short x1, short y1, short x2,
@@ -416,7 +426,7 @@ void dw_raster_poly_g4(short x0, short y0, short x1, short y1, short x2,
 	RVtx d = vtx(x3, y3, 0, 0, r3, g3, b3);
 
 	raster_tri(a, bb, c, 0, 0, 0, semi, cur_abr(), 0);
-	raster_tri(a, c, d, 0, 0, 0, semi, cur_abr(), 0);
+	raster_tri(bb, d, c, 0, 0, 0, semi, cur_abr(), 0);
 }
 
 void dw_raster_poly_f3(short x0, short y0, short x1, short y1, short x2,

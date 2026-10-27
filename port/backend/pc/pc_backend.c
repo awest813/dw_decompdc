@@ -331,16 +331,17 @@ static void present_frame(int x, int y, int w, int h)
 
 static void save_screenshot(const char *path)
 {
-	SDL_Surface *surf = SDL_CreateRGBSurfaceWithFormat(0, 320, 240, 16,
-							   SDL_PIXELFORMAT_ARGB1555);
+	/* Full shadow VRAM: shows where textures and primitives landed. */
+	SDL_Surface *surf = SDL_CreateRGBSurfaceWithFormat(
+		0, DW_VRAM_W, DW_VRAM_H, 16, SDL_PIXELFORMAT_ARGB1555);
 	int row;
 
 	if (surf == NULL) {
 		return;
 	}
-	for (row = 0; row < 240; row++) {
+	for (row = 0; row < DW_VRAM_H; row++) {
 		memcpy((unsigned char *)surf->pixels + row * surf->pitch,
-		       &dw_vram[row * 1024], 320 * 2);
+		       &dw_vram[row * DW_VRAM_W], DW_VRAM_W * 2);
 	}
 	SDL_SaveBMP(surf, path);
 	SDL_FreeSurface(surf);

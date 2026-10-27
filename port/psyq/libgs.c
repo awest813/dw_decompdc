@@ -29,6 +29,7 @@
 #include "gte.h"
 
 DISPENV *dw_dispenv_at(int i);
+void dw_gpu_set_active_buff(int i);
 void dw_gpu_set_dispenv(int i, DISPENV *env);
 void dw_gpu_set_drawenv(int i, DRAWENV *env);
 int dw_gpu_active_buff(void);
@@ -141,8 +142,10 @@ void GsDefDispBuff(unsigned short x0, unsigned short y0,
 	dw_draw.area_y = y0;
 	dw_draw.area_w = dw_screen_w;
 	dw_draw.area_h = dw_screen_h;
-	dw_draw.ofx = 0;
-	dw_draw.ofy = 0;
+	dw_draw.ofx = x0 + dw_screen_w / 2;
+	dw_draw.ofy = y0 + dw_screen_h / 2;
+	/* PsyQ starts with buffer 0 as the draw target. */
+	dw_gpu_set_active_buff(0);
 }
 
 int GsGetActiveBuff(void)
@@ -156,13 +159,19 @@ void GsSwapDispBuff(void)
 
 	dw_gpu_swap();
 	i = dw_gpu_active_buff();
-	/* The draw area follows the active buffer's VRAM position. */
+	/*
+	 * PsyQ's swap points the GPU at the new active buffer: the drawing
+	 * area becomes that buffer's rectangle and the drawing offset its
+	 * center. The game's own DR_OFFSET packet (mid-chain, entry 0x20
+	 * worth of slots in) carries the same crossed center, so primitives
+	 * sorted before it land identically.
+	 */
 	dw_draw.area_x = dw_dispenv_at(i)->disp.x;
 	dw_draw.area_y = dw_dispenv_at(i)->disp.y;
 	dw_draw.area_w = dw_dispenv_at(i)->disp.w;
 	dw_draw.area_h = dw_dispenv_at(i)->disp.h;
-	dw_draw.ofx = 0;
-	dw_draw.ofy = 0;
+	dw_draw.ofx = dw_draw.area_x + dw_draw.area_w / 2;
+	dw_draw.ofy = dw_draw.area_y + dw_draw.area_h / 2;
 }
 
 void GsDrawOt(GsOT *ot)
@@ -565,7 +574,11 @@ void GsGetTimInfo(u_long *im, GsIMAGE *tim)
 		tim->cw = (short)(p[2] & 0xFFFF);
 		tim->ch = (short)(p[2] >> 16);
 		tim->clut = p + 3;
-		p += len;
+		/* This game's TIM files store the block length in bytes
+		 * (checked against TITLE256.TIM / FI_INFO.TIM); standard
+		 * PsyQ TIMs use words, which is the same when the block
+		 * is word-aligned and small. */
+		p += (len + 3) / 4;
 	}
 	tim->px = (short)(p[1] & 0xFFFF);
 	tim->py = (short)(p[1] >> 16);

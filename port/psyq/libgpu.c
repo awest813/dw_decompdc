@@ -301,7 +301,7 @@ TIM_IMAGE *ReadTIM(TIM_IMAGE *timimg)
 
 		timimg->crect = (RECT *)(p + 1);
 		timimg->caddr = p + 3;
-		p += len;
+		p += (len + 3) / 4;	/* length is in bytes in this game */
 	}
 	timimg->prect = (RECT *)(p + 1);
 	timimg->paddr = p + 3;
@@ -571,7 +571,7 @@ static void draw_packet(void *p, u_long len)
 	}
 
 	switch (group | shape) {
-	case 0x20: /* F3 / FT3 */
+	case 0x20: case 0x24: /* F3 / FT3 */
 		if (code & 0x04) {
 			POLY_FT3 *t = (POLY_FT3 *)p;
 
@@ -590,7 +590,7 @@ static void draw_packet(void *p, u_long len)
 					  t->r0, t->g0, t->b0, semi);
 		}
 		break;
-	case 0x30: /* G3 / GT3 */
+	case 0x30: case 0x34: /* G3 / GT3 */
 		if (code & 0x04) {
 			POLY_GT3 *t = (POLY_GT3 *)p;
 
@@ -611,7 +611,7 @@ static void draw_packet(void *p, u_long len)
 					  t->b1, t->r2, t->g2, t->b2, semi);
 		}
 		break;
-	case 0x28: /* F4 / FT4 */
+	case 0x28: case 0x2C: /* F4 / FT4 */
 		if (code & 0x04) {
 			POLY_FT4 *t = (POLY_FT4 *)p;
 
@@ -633,7 +633,7 @@ static void draw_packet(void *p, u_long len)
 					  t->r0, t->g0, t->b0, semi);
 		}
 		break;
-	case 0x38: /* G4 / GT4 */
+	case 0x38: case 0x3C: /* G4 / GT4 */
 		if (code & 0x04) {
 			POLY_GT4 *t = (POLY_GT4 *)p;
 
@@ -786,8 +786,15 @@ void dw_gpu_swap(void)
 
 void dw_gpu_set_dispenv(int i, DISPENV *env)
 {
+	/* Storage only: which buffer is active is libgs's business, and the
+	 * present rectangle follows the active buffer at DrawSync time. */
 	dw_dispenv[i] = *env;
-	dw_gpu_set_active_buff(i);
+	if (i == dw_active_buff) {
+		dw_present_x = env->disp.x;
+		dw_present_y = env->disp.y;
+		dw_present_w = env->disp.w;
+		dw_present_h = env->disp.h;
+	}
 }
 
 void dw_gpu_set_drawenv(int i, DRAWENV *env)
