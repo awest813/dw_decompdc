@@ -3,7 +3,8 @@ asm/
 assets/
 bin/
 build/
-disks/
+disks/*
+!disks/us.sha1
 expected/
 permuter/
 local.mk
