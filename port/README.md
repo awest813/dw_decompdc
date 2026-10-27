@@ -16,7 +16,7 @@ expand to the original tokens when `DW_PORT` is not defined.
 | Game code | All 124 game C files and all 15 decompiled overlays compile and link into one executable for i686 Windows (and SH-4 for the link-check build). |
 | Boots on Windows | Yes. `build/port-pc/dw.exe` runs the whole init sequence, plays the intro movie path, runs the landing ("press start") and main-menu loops for thousands of frames, and reads every file it asks for from the extracted disc tree. |
 | Disc | All reads served from `disks/us` via the game's own `FILE_TABLE` (sector + size per file); 817 files resolve. Synchronous and polled-async (`CdReadSync(1)`) reads both work. |
-| Graphics | Software rasterizer into a 1024x512 shadow VRAM (CLUT 4/8bpp + 16bpp textures, four blend rates, STP transparency, modulation). Ordering-table walker decodes every primitive type the game emits. **Output is still black** — the present path/textures have not been visually verified yet (next step). |
+| Graphics | Software rasterizer into a 1024x512 shadow VRAM (CLUT 4/8bpp + 16bpp textures, four blend rates, STP transparency, modulation), ordering-table walker for every primitive type the game emits. **The main menu renders** (verified by full-VRAM screenshots); texture-region and CLUT artifacts remain. |
 | GTE | Software GTE: every COP2 command, register-accurate FLAG and saturation, UNR division. Unit-tested on the host and on SH-4. |
 | 3D (libgs) | Graph/double-buffer system, sort layer (sprites, box fills, clears), TMD pipeline on the software GTE, the `GsTMDfast*` builders the game registers in `GS_TMD_MAP`. Subdivision (`GsTMDdiv*`) is stubbed. |
 | Audio | Stubs. `libsnd`/`libspu` log and return 0. |
@@ -27,17 +27,15 @@ expand to the original tokens when `DW_PORT` is not defined.
 
 Known issues right now (in order):
 
-1. **Black screen**: the frame loops run and OTs are walked, but the
-   presented image is empty. Suspects: display-rectangle tracking
-   (`GsSwapDispBuff`/`PutDispEnv`), TIM upload placement, or the
-   rasterizer's clip area. A full-VRAM dump mode is the fastest triage.
-2. **`ETCTIM.BIN` walk desync**: `loadStackedTIMFile`'s pointer walk
-   (driven by `GsGetTimInfo`'s `pw/ph/cw/ch`) mis-parses the first TIM in
-   `\ETCDAT\ETCTIM.BIN` and runs off the buffer when Start is held
-   (menu background load). Needs a byte-level TIM-layout check against
-   the real PsyQ behaviour.
-3. After (2) corrupts state, the OT walker sees garbage links
-   (`code 0x09`) — a symptom, not a cause.
+1. **Texture/CLUT artifacts**: the menu renders but large regions look
+   dithered/checkered — likely 4bpp nibble order, CLUT selection for
+   8bpp pages, or semi-transparency abr selection. Screenshot-diff a
+   frame against an emulator next.
+2. **Without `--input`, the loop replays the intro movie forever** (the
+   landing screen waits for a button; the placeholder streamer makes
+   each replay free). Hold `--input=0x800` to walk through.
+3. Occasional `unknown packet code 0x00` — one broken 24-bit link per
+   session; harmless but worth a registry check.
 
 ## Building
 
@@ -92,7 +90,7 @@ make -C port PLATFORM=pc
 ```
 
 Exits cleanly at the frame limit; the screenshot shows the presented
-frame (currently black — see known issues).
+frame (currently the boot flow plus menu — see known issues).
 
 ### Other targets
 
@@ -216,15 +214,14 @@ from a game disc):
 
 ## Next steps
 
-1. **Fix the black screen**: add a full-VRAM dump view, verify the
-   display rectangle tracking and TIM upload placement, then compare a
-   frame against an emulator screenshot.
-2. **Fix the ETCTIM stacked-TIM walk** (see known issues) so the main
-   menu background loads without desyncing.
-3. Get the first visual: landing screen and menu rendered correctly.
-4. Audio: libsnd sequencer + software SPU (audit D8/D9).
-5. Movies: real MDEC + STR/XA demux (replaces the placeholder in
+1. **Visual parity**: screenshot-diff the menu against an emulator and
+   fix the CLUT/texture artifacts (issue 1 above).
+2. **Interactive play**: real input flow through the menu into the
+   overworld, which exercises the TMD pipeline (models, lighting) for
+   the first time.
+3. Audio: libsnd sequencer + software SPU (audit D8/D9).
+4. Movies: real MDEC + STR/XA demux (replaces the placeholder in
    `libcd.c`).
-6. Dreamcast: first KallistiOS link reusing this PsyQ layer behind a
+5. Dreamcast: first KallistiOS link reusing this PsyQ layer behind a
    PowerVR backend (audit M0/M1).
-7. SHOP overlay functional decomp (audit §3.1).
+6. SHOP overlay functional decomp (audit §3.1).
