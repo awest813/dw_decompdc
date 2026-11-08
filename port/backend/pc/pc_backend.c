@@ -295,7 +295,7 @@ static int video_init(void)
 	}
 	SDL_SetWindowTitle(dw_window, "Digimon World (port)");
 	SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "nearest");
-	dw_texture = SDL_CreateTexture(dw_renderer, SDL_PIXELFORMAT_ARGB1555,
+	dw_texture = SDL_CreateTexture(dw_renderer, SDL_PIXELFORMAT_ABGR1555,
 				       SDL_TEXTUREACCESS_STREAMING, 320, 240);
 	if (dw_texture == NULL) {
 		printf("[pc] SDL_CreateTexture: %s\n", SDL_GetError());
@@ -333,7 +333,7 @@ static void save_screenshot(const char *path)
 {
 	/* Full shadow VRAM: shows where textures and primitives landed. */
 	SDL_Surface *surf = SDL_CreateRGBSurfaceWithFormat(
-		0, DW_VRAM_W, DW_VRAM_H, 16, SDL_PIXELFORMAT_ARGB1555);
+		0, DW_VRAM_W, DW_VRAM_H, 16, SDL_PIXELFORMAT_ABGR1555);
 	int row;
 
 	if (surf == NULL) {
